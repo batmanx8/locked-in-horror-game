@@ -23,11 +23,19 @@
     <div id="stage">
       <canvas id="game"></canvas>
 
-      <div id="overlay">
-        <h2 id="overlayTitle">Locked In</h2>
-        <p id="overlayText">The lights are out and something is hunting you. Find the key and reach the exit in each of 5 levels. Every maze is new.</p>
-        <button id="startBtn">Start game</button>
-        <p class="controls">Move: WASD or arrows &middot; Pause: P &middot; Sound: M</p>
+      <div id="overlay" class="title-screen">
+        <div class="title-frame">
+          <p class="screen-kicker">A SURVIVAL HORROR EXPERIENCE</p>
+          <div class="title-mark" aria-hidden="true">◈</div>
+          <h2 id="overlayTitle">LOCKED <span>IN</span></h2>
+          <p class="title-tagline">THE DOOR IS LOCKED. YOU ARE NOT ALONE.</p>
+          <p id="overlayText">The lights died hours ago. Something is moving inside this house. Find the key, reach the exit, and survive all five floors. Whatever you do, keep moving.</p>
+          <div class="intro-stats intro-only"><div><strong>05</strong><span>FLOORS</span></div><div><strong>01</strong><span>WAY OUT</span></div><div><strong>?</strong><span>IN THE DARK</span></div></div>
+          <div class="objective intro-only"><span class="objective-dot"></span> OBJECTIVE <b>FIND THE KEY. ESCAPE.</b></div>
+          <button id="startBtn"><span class="button-pulse"></span> ENTER THE HOUSE</button>
+          <div class="controls intro-only"><span>MOVE <b>W A S D / ARROWS</b></span><span>PAUSE <b>P</b></span><span>SOUND <b>M</b></span></div>
+          <p class="screen-warning intro-only">HEADPHONES RECOMMENDED · PLAY IN THE DARK</p>
+        </div>
       </div>
     </div>
 
