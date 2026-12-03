@@ -311,6 +311,7 @@ function startGame() {
   keyEl.textContent = "not found";
   timeEl.textContent = "0.0";
   setMessage("Find the key. Don't let it catch you.");
+  overlay.classList.remove("result-screen");
   overlay.classList.add("hidden");
   startBtn.blur();
   state = "playing";
@@ -318,6 +319,7 @@ function startGame() {
 
 function endGame(won) {
   state = won ? "won" : "lost";
+  overlay.classList.add("result-screen");
   overlay.classList.remove("hidden");
   const seconds = elapsed.toFixed(1);
 
