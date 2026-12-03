@@ -408,86 +408,164 @@ function update(dt) {
 }
 
 // ---------- 9. DRAW (runs every frame) ----------
+// ---------- 9. DRAW (pixel-art renderer) ----------
+const PIXEL_PLAYER = [
+  "....1111....",
+  "...122221...",
+  "...122221...",
+  "....3333....",
+  "..44455444..",
+  "..44455444..",
+  "...444444...",
+  "...66..66...",
+  "...66..66..."
+];
+const PIXEL_MONSTER = [
+  "..111....111..",
+  ".12221..12221.",
+  "12222211222221",
+  "12233333333221",
+  "12323333332321",
+  "12222222222221",
+  ".122222222221.",
+  "..1122222211..",
+  "...11....11..."
+];
+function pixelBlock(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+}
+function drawPixelSprite(pattern, x, y, scale, palette, bob) {
+  const offsetY = bob || 0;
+  for (let row = 0; row < pattern.length; row++) {
+    for (let col = 0; col < pattern[row].length; col++) {
+      const code = pattern[row][col];
+      if (code !== "." && palette[code]) {
+        pixelBlock(x + col * scale, y + row * scale + offsetY, scale, scale, palette[code]);
+      }
+    }
+  }
+}
+function drawFloor(col, row) {
+  const x = col * TILE, y = row * TILE;
+  pixelBlock(x, y, TILE, TILE, "#17131b");
+  pixelBlock(x + 2, y + 2, TILE - 4, TILE - 4, "#1c1720");
+  if ((col + row) % 3 === 0) pixelBlock(x + 8, y + 9, 3, 3, "#29202a");
+  if ((col * 7 + row * 3) % 5 === 0) pixelBlock(x + 27, y + 28, 4, 2, "#100d14");
+  pixelBlock(x, y + TILE - 2, TILE, 2, "#100d14");
+}
+function drawWall(col, row) {
+  const x = col * TILE, y = row * TILE;
+  pixelBlock(x, y, TILE, TILE, "#302632");
+  pixelBlock(x + 2, y + 2, TILE - 4, TILE - 4, "#493541");
+  pixelBlock(x + 3, y + 3, TILE - 6, 4, "#62424a");
+  pixelBlock(x + 3, y + 8, 2, TILE - 11, "#241b27");
+  pixelBlock(x + 7, y + 12, 10, 2, "#352631");
+  if ((col + row) % 2 === 0) {
+    pixelBlock(x + 24, y + 18, 7, 2, "#30232e");
+    pixelBlock(x + 29, y + 20, 2, 6, "#30232e");
+  }
+  pixelBlock(x + 3, y + TILE - 4, TILE - 6, 2, "#211923");
+}
+function drawKey() {
+  const x = Math.round(keyItem.x), y = Math.round(keyItem.y);
+  pixelBlock(x - 3, y - 10, 7, 7, "#f8d66b");
+  pixelBlock(x - 1, y - 8, 3, 3, "#17131b");
+  pixelBlock(x - 1, y - 3, 4, 15, "#e7b94d");
+  pixelBlock(x + 2, y + 5, 7, 3, "#e7b94d");
+  pixelBlock(x + 5, y + 8, 4, 3, "#e7b94d");
+  pixelBlock(x - 3, y + 10, 8, 3, "#a86c35");
+}
+function drawDoor() {
+  const x = (COLS - 1) * TILE, y = (ROWS - 2) * TILE;
+  pixelBlock(x + 5, y + 3, 30, 36, hasKey ? "#547d46" : "#6d3036");
+  pixelBlock(x + 9, y + 6, 22, 30, hasKey ? "#83a85a" : "#a44a45");
+  pixelBlock(x + 13, y + 10, 14, 22, hasKey ? "#355a3c" : "#54242f");
+  pixelBlock(x + 25, y + 21, 3, 3, "#f1c66b");
+  pixelBlock(x + 3, y + 1, 34, 3, "#b18a70");
+}
 function draw() {
-  ctx.fillStyle = "#000";
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#08070b";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (!player) return;
+  if (!player || !monster || !keyItem || !MAP.length) return;
 
-  // Danger: 0 = monster far away, 1 = right next to you
-  const near = state === "playing" ? Math.max(0, 1 - distance(player, monster) / 200) : 0;
+  const danger = state === "playing" ? Math.max(0, 1 - distance(player, monster) / 220) : 0;
+  const now = performance.now();
+  const playerBob = state === "playing" && (pressed.w || pressed.a || pressed.s || pressed.d ||
+    pressed.arrowup || pressed.arrowdown || pressed.arrowleft || pressed.arrowright)
+    ? Math.round(Math.sin(now / 65) * 2) : 0;
+  const monsterBob = Math.round(Math.sin(now / 115) * 2);
+
   ctx.save();
-  ctx.translate((Math.random() - 0.5) * near * 8, (Math.random() - 0.5) * near * 8); // screen shake
+  if (danger > 0.05) {
+    ctx.translate(Math.round((Math.random() - .5) * danger * 5), Math.round((Math.random() - .5) * danger * 5));
+  }
 
-  // Maze tiles
+  // Tile-by-tile pixel-art mansion.
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
-      const tile = MAP[row][col];
-      if (tile === "#") {
-        ctx.fillStyle = "#2c2832";
-      } else if (tile === "E") {
-        ctx.fillStyle = hasKey ? "#6b8f3a" : "#6a3b1a";
-      } else {
-        ctx.fillStyle = "#15131a";
-      }
-      ctx.fillRect(col * TILE, row * TILE, TILE, TILE);
+      if (MAP[row][col] === "#") drawWall(col, row);
+      else drawFloor(col, row);
     }
   }
 
-  // Key
-  if (!keyItem.taken) {
-    ctx.fillStyle = "#e6b422";
-    ctx.beginPath();
-    ctx.arc(keyItem.x, keyItem.y, keyItem.r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Exit door, collectible key, player and creature.
+  drawDoor();
+  if (!keyItem.taken) drawKey();
 
-  // Monster (dark body, glowing red eyes)
-  ctx.fillStyle = "#2a0505";
-  ctx.beginPath();
-  ctx.arc(monster.x, monster.y, monster.r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#ff2a2a";
-  ctx.beginPath();
-  ctx.arc(monster.x - 5, monster.y - 3, 3, 0, Math.PI * 2);
-  ctx.arc(monster.x + 5, monster.y - 3, 3, 0, Math.PI * 2);
-  ctx.fill();
+  const mx = Math.round(monster.x - 15);
+  const my = Math.round(monster.y - 18);
+  drawPixelSprite(PIXEL_MONSTER, mx, my + monsterBob, 2,
+    { "1": "#160b13", "2": "#641d2b", "3": "#e04450" });
+  pixelBlock(monster.x - 8, monster.y - 5 + monsterBob, 4, 3, "#ff4b52");
+  pixelBlock(monster.x + 4, monster.y - 5 + monsterBob, 4, 3, "#ff4b52");
 
-  // Player
-  ctx.fillStyle = "#e8e0d0";
-  ctx.beginPath();
-  ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-  ctx.fill();
+  const px = Math.round(player.x - 12);
+  const py = Math.round(player.y - 18);
+  drawPixelSprite(PIXEL_PLAYER, px, py + playerBob, 2,
+    { "1": "#211923", "2": "#d7bba0", "3": "#9b3944", "4": "#52677a", "5": "#e8d7bd", "6": "#29232e" });
 
-  // DARKNESS: a black layer with a soft hole around the player.
-  let radius = Math.max(100, 160 - level * 10) + Math.sin(performance.now() / 90) * 4; // tiny flicker
-  if (Math.random() < 0.01) radius -= 40;                  // random flicker
-  if (state === "playing" && distance(player, monster) < 160) radius -= 30; // fear
-  const dark = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, radius);
-  dark.addColorStop(0, "rgba(0, 0, 0, 0)");
-  dark.addColorStop(0.6, "rgba(0, 0, 0, 0.2)");
-  dark.addColorStop(1, "rgba(0, 0, 0, 0.97)");
+  // Flashlight darkness with a pixelated edge.
+  let radius = Math.max(105, 172 - level * 11) + Math.sin(now / 95) * 5;
+  if (Math.random() < 0.008) radius -= 34;
+  if (state === "playing" && distance(player, monster) < 155) radius -= 24;
+  const dark = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, radius);
+  dark.addColorStop(0, "rgba(0,0,0,0)");
+  dark.addColorStop(.55, "rgba(0,0,0,.12)");
+  dark.addColorStop(1, "rgba(0,0,0,.96)");
   ctx.fillStyle = dark;
-  ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // A small warm flashlight core.
+  const glow = ctx.createRadialGradient(player.x, player.y, 3, player.x, player.y, 70);
+  glow.addColorStop(0, "rgba(255,220,157,.08)");
+  glow.addColorStop(1, "rgba(255,220,157,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
 
-  // Red vignette that grows as the monster gets close
-  if (near > 0) {
-    const w = canvas.width, h = canvas.height;
-    const red = ctx.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, h * 0.9);
-    red.addColorStop(0, "rgba(140, 0, 0, 0)");
-    red.addColorStop(1, "rgba(140, 0, 0, " + (near * 0.55) + ")");
+  // Danger vignette.
+  if (danger > 0) {
+    const red = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 90,
+      canvas.width / 2, canvas.height / 2, canvas.height * .85);
+    red.addColorStop(0, "rgba(125,0,20,0)");
+    red.addColorStop(1, "rgba(170,15,35," + (danger * .48) + ")");
     ctx.fillStyle = red;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  // Pause screen
+  // Pause screen remains part of the existing game flow.
   if (paused) {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.fillStyle = "rgba(0,0,0,.78)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#d8d0c2";
-    ctx.font = "40px Georgia";
+    ctx.fillStyle = "#f0d8c4";
+    ctx.font = "bold 26px 'Courier New', monospace";
     ctx.textAlign = "center";
-    ctx.fillText("Paused. Press P to continue", canvas.width / 2, canvas.height / 2);
+    ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2 - 8);
+    ctx.font = "13px 'Courier New', monospace";
+    ctx.fillStyle = "#b99da5";
+    ctx.fillText("PRESS P TO CONTINUE", canvas.width / 2, canvas.height / 2 + 22);
   }
 }
 
