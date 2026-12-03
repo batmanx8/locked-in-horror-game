@@ -184,3 +184,14 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 #170b12; }
 @keyframes objectiveBlink{50%{opacity:.25}}
 @media(max-width:520px){#overlay.title-screen{padding:10px}.title-frame{padding:16px 12px}.intro-stats{gap:5px}.intro-stats div{padding:7px 3px}.intro-stats strong{font-size:17px}#overlay.title-screen .controls{gap:7px 12px}}
 @media(prefers-reduced-motion:reduce){.objective-dot{animation:none}}
+
+
+/* HIDDEN STORY / CLUE INVENTORY */
+#inventory{margin:16px 0 8px;padding:13px 16px;border:1px solid #51303c;background:linear-gradient(180deg,#1b141d,#100d13);text-align:left;box-shadow:0 5px 0 #050407}
+.inventory-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#d8b9ae;font-size:10px;letter-spacing:.18em}
+.inventory-heading strong{color:#ed7880;font-size:12px;letter-spacing:.08em}
+#inventoryHint{margin:8px 0 0;color:#887780;font-size:11px;line-height:1.6}
+#clueList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;margin:10px 0 0;padding:0;list-style:none}
+#clueList li{padding:7px 9px;border-left:2px solid #8e3948;background:rgba(0,0,0,.2);color:#d9c5bb;font-size:10px;line-height:1.5}
+#clueList li span{display:block;color:#8d7880;font-size:9px;letter-spacing:.08em}
+@media(max-width:520px){#inventory{padding:11px}#clueList{grid-template-columns:1fr}}

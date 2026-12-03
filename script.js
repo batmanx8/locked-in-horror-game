@@ -113,12 +113,59 @@ function buildLevel() {
   player = { x: 1.5 * TILE, y: 1.5 * TILE, r: 11, speed: 150 };
   monster = { x: (monsterCell[0] + 0.5) * TILE, y: (monsterCell[1] + 0.5) * TILE, r: 13, speed: 70 };
   keyItem = { x: (keyCell[0] + 0.5) * TILE, y: (keyCell[1] + 0.5) * TILE, r: 8, taken: false };
+
+  // Place two reachable diary pages away from the start, key and exit.
+  const clueCandidates = [];
+  for (let r = 1; r < ROWS - 1; r++) {
+    for (let c = 1; c < COLS - 1; c++) {
+      if (MAP[r][c] !== "." || fromStart[r][c] < 5 || fromExit[r][c] < 4) continue;
+      if (Math.hypot(c - keyCell[0], r - keyCell[1]) < 3) continue;
+      clueCandidates.push([c, r]);
+    }
+  }
+  clueItems = shuffle(clueCandidates).slice(0, 2).map(function (cell, index) {
+    const story = CLUE_STORIES[(level - 1) * 2 + index];
+    return { x: (cell[0] + 0.5) * TILE, y: (cell[1] + 0.5) * TILE,
+      floor: level, title: story.title, text: story.text, taken: false };
+  });
+
   hasKey = false;
   levelTime = 0;
   heartbeatClock = 0;
 }
 
 // Page elements we update
+const clueCountEl = document.getElementById("clueCount");
+const clueListEl = document.getElementById("clueList");
+const inventoryHintEl = document.getElementById("inventoryHint");
+const CLUE_STORIES = [
+  { title: "The First Night", text: "I heard footsteps above me. The house has no second floor." },
+  { title: "A Warning", text: "Mother said never to follow the red lights. They lead somewhere hungry." },
+  { title: "The Caretaker", text: "The caretaker locked every door from the outside. He was afraid of what lived here." },
+  { title: "Missing", text: "There were five of us when we arrived. I can only remember four names." },
+  { title: "The Basement", text: "Something scratches beneath the floorboards whenever the clock stops." },
+  { title: "The Key", text: "The brass key opens the front gate. It does not open the door behind you." },
+  { title: "The Portrait", text: "The eyes in the hallway portrait follow the sound of your breathing." },
+  { title: "The Experiment", text: "They called it a cure. The screams started after the first successful test." },
+  { title: "The Truth", text: "The monster was not brought into the house. It was made here." },
+  { title: "Last Page", text: "If you are reading this, it has already learned your name. RUN." }
+];
+let clueItems = [];
+let cluesFound = [];
+function renderInventory() {
+  clueCountEl.textContent = cluesFound.length + " / " + CLUE_STORIES.length;
+  inventoryHintEl.textContent = cluesFound.length === 0
+    ? "Search the mansion for hidden diary pages."
+    : cluesFound.length === CLUE_STORIES.length
+      ? "Every page recovered. The mansion's secret is yours."
+      : "Diary pages recovered. Keep searching...";
+  clueListEl.innerHTML = "";
+  cluesFound.forEach(function (clue) {
+    const item = document.createElement("li");
+    item.innerHTML = "<span>FLOOR " + clue.floor + " · " + clue.title + "</span>" + clue.text;
+    clueListEl.appendChild(item);
+  });
+}
 const timeEl = document.getElementById("time");
 const keyEl = document.getElementById("keyStatus");
 const bestEl = document.getElementById("best");
@@ -306,6 +353,8 @@ function startGame() {
   paused = false;
   level = 1;
   elapsed = 0;
+  cluesFound = [];
+  renderInventory();
   levelEl.textContent = "1";
   buildLevel();
   keyEl.textContent = "not found";
@@ -367,6 +416,19 @@ function update(dt) {
     keyEl.textContent = "found";
     setMessage("You found the key. Now reach the exit door.");
     soundKey();
+  }
+
+  // Collect hidden diary pages.
+  for (let i = 0; i < clueItems.length; i++) {
+    const clue = clueItems[i];
+    if (!clue.taken && distance(player, clue) < player.r + 13) {
+      clue.taken = true;
+      cluesFound.push(clue);
+      renderInventory();
+      setMessage("Diary page: " + clue.title + " — " + clue.text);
+      beep(740, 0.18, "triangle", 0.18);
+      break;
+    }
   }
 
   // Locked door hint
@@ -478,6 +540,16 @@ function drawKey() {
   pixelBlock(x + 5, y + 8, 4, 3, "#e7b94d");
   pixelBlock(x - 3, y + 10, 8, 3, "#a86c35");
 }
+function drawClue(clue) {
+  const x = Math.round(clue.x), y = Math.round(clue.y);
+  // A small glowing paper page with a red wax mark.
+  pixelBlock(x - 8, y - 10, 16, 20, "#bba98e");
+  pixelBlock(x - 6, y - 8, 12, 16, "#e2d2b5");
+  pixelBlock(x - 4, y - 4, 8, 1, "#796b62");
+  pixelBlock(x - 4, y, 7, 1, "#796b62");
+  pixelBlock(x - 4, y + 4, 5, 1, "#796b62");
+  pixelBlock(x + 2, y + 5, 4, 4, "#a93645");
+}
 function drawDoor() {
   const x = (COLS - 1) * TILE, y = (ROWS - 2) * TILE;
   pixelBlock(x + 5, y + 3, 30, 36, hasKey ? "#547d46" : "#6d3036");
@@ -515,6 +587,9 @@ function draw() {
   // Exit door, collectible key, player and creature.
   drawDoor();
   if (!keyItem.taken) drawKey();
+  clueItems.forEach(function (clue) {
+    if (!clue.taken) drawClue(clue);
+  });
 
   const mx = Math.round(monster.x - 15);
   const my = Math.round(monster.y - 18);
