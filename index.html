@@ -1,24 +1,45 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Locked In</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locked In | Horror Escape Game</title>
+  <meta name="description" content="A browser horror game: find the key, outrun the monster and escape the dark maze.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕯️</text></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="game">
-    <h1>LOCKED IN</h1>
-    <p id="message">You wake up in a dark cabin. The door is locked.</p>
+  <main>
+    <h1>Locked In</h1>
 
-    <div id="room">
-      <button id="drawer">🗄️ Drawer</button>
-      <button id="bed">🛏️ Bed</button>
-      <button id="painting">🖼️ Painting</button>
-      <button id="door">🚪 Door</button>
+    <div id="hud">
+      <span>Level: <b id="level">1</b>/5</span>
+      <span>Time: <b id="time">0.0</b>s</span>
+      <span>Key: <b id="keyStatus">not found</b></span>
+      <span>Best escape: <b id="best">none yet</b></span>
+      <button id="muteBtn">Sound: on</button>
     </div>
 
-    <p>Inventory: <span id="inventory">empty</span></p>
-    <p>Time left: <span id="timer">90</span>s</p>
-  </div>
+    <div id="stage">
+      <canvas id="game"></canvas>
+
+      <div id="overlay">
+        <h2 id="overlayTitle">Locked In</h2>
+        <p id="overlayText">The lights are out and something is hunting you. Find the key and reach the exit in each of 5 levels. Every maze is new.</p>
+        <button id="startBtn">Start game</button>
+        <p class="controls">Move: WASD or arrows &middot; Pause: P &middot; Sound: M</p>
+      </div>
+    </div>
+
+    <div id="touch">
+      <button data-key="w">&#9650;</button>
+      <div><button data-key="a">&#9664;</button><button data-key="s">&#9660;</button><button data-key="d">&#9654;</button></div>
+    </div>
+
+    <p id="message">&nbsp;</p>
+    <p class="help">Move with W A S D or the arrow keys. Touch buttons appear on phones.</p>
+  </main>
+
   <script src="script.js"></script>
 </body>
 </html>

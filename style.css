@@ -1,25 +1,112 @@
 body {
-  background: #0a0a0a;
-  color: #b30000;
-  font-family: Georgia, serif;
-  text-align: center;
   margin: 0;
-  padding: 40px;
+  padding: 24px 16px;
+  background: #050505;
+  color: #d8d0c2;
+  font-family: Georgia, "Times New Roman", serif;
+  text-align: center;
 }
-#room button {
-  background: #1a1a1a;
-  color: #ddd;
-  border: 1px solid #400;
-  font-size: 24px;
-  padding: 20px;
-  margin: 10px;
+
+main {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 40px;
+  font-weight: normal;
+  letter-spacing: 6px;
+  color: #a30f0f;
+}
+
+#hud {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+#stage {
+  position: relative;
+  border: 1px solid #3a1010;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #000;
+}
+
+#overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.88);
+}
+
+#overlay h2 {
+  margin: 0 0 12px;
+  font-size: 34px;
+  font-weight: normal;
+  color: #a30f0f;
+}
+
+#overlay p {
+  max-width: 460px;
+  margin: 0 0 20px;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+button {
+  background: #1a0a0a;
+  color: #d8d0c2;
+  border: 1px solid #a30f0f;
+  padding: 12px 28px;
+  font-family: inherit;
+  font-size: 20px;
   cursor: pointer;
 }
-#room button:hover {
-  background: #300;
+
+button:hover,
+button:focus-visible {
+  background: #3a1010;
+  outline: none;
 }
+
 #message {
-  min-height: 60px;
-  color: #ccc;
-  font-size: 20px;
+  min-height: 28px;
+  margin: 12px 0 4px;
+  font-size: 19px;
+  font-style: italic;
+  color: #e0d8c8;
 }
+
+.help {
+  margin: 0;
+  font-size: 15px;
+  color: #8a8478;
+}
+
+.hidden {
+  display: none !important;
+}
+
+h1 { text-shadow: 0 0 18px rgba(163, 15, 15, 0.6); }
+#hud button { padding: 4px 12px; font-size: 16px; }
+#overlay .controls { margin: 18px 0 0; font-size: 15px; color: #8a8478; }
+#touch { display: none; margin-top: 12px; user-select: none; touch-action: none; }
+#touch div { display: flex; justify-content: center; gap: 8px; }
+#touch button { width: 72px; height: 60px; margin: 4px; padding: 0; }
+@media (pointer: coarse) { #touch { display: block; } }
