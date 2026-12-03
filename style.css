@@ -1,0 +1,25 @@
+body {
+  background: #0a0a0a;
+  color: #b30000;
+  font-family: Georgia, serif;
+  text-align: center;
+  margin: 0;
+  padding: 40px;
+}
+#room button {
+  background: #1a1a1a;
+  color: #ddd;
+  border: 1px solid #400;
+  font-size: 24px;
+  padding: 20px;
+  margin: 10px;
+  cursor: pointer;
+}
+#room button:hover {
+  background: #300;
+}
+#message {
+  min-height: 60px;
+  color: #ccc;
+  font-size: 20px;
+}
