@@ -192,12 +192,105 @@ const pressed = {}; // which keys are held down right now
 
 // ---------- 3. SOUND (made with code, no files needed) ----------
 let audioCtx;
+let masterGain;
+let ambientGain;
+let proximityGain;
+let ambientOscillators = [];
+let proximityOscillator;
+let footstepClock = 0;
+let wasRaging = false;
+
+function initAudio() {
+  if (audioCtx) return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  audioCtx = new AudioContextClass();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = muted ? 0 : 1;
+  masterGain.connect(audioCtx.destination);
+
+  ambientGain = audioCtx.createGain();
+  ambientGain.gain.value = 0;
+  ambientGain.connect(masterGain);
+  [48, 72].forEach(function (frequency, index) {
+    const osc = audioCtx.createOscillator();
+    const tone = audioCtx.createGain();
+    osc.type = index === 0 ? "sine" : "triangle";
+    osc.frequency.value = frequency;
+    tone.gain.value = index === 0 ? 0.65 : 0.16;
+    osc.connect(tone);
+    tone.connect(ambientGain);
+    osc.start();
+    ambientOscillators.push(osc);
+  });
+
+  proximityOscillator = audioCtx.createOscillator();
+  proximityGain = audioCtx.createGain();
+  proximityOscillator.type = "sawtooth";
+  proximityOscillator.frequency.value = 58;
+  proximityGain.gain.value = 0;
+  proximityOscillator.connect(proximityGain);
+  proximityGain.connect(masterGain);
+  proximityOscillator.start();
+}
+
+function resumeAudio() {
+  try {
+    initAudio();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {
+    // Audio is optional; gameplay must continue if the browser blocks it.
+  }
+}
+
+function updateHorrorAudio(dt, monsterDist, moving) {
+  if (!audioCtx || !masterGain || !ambientGain) return;
+  const active = state === "playing" && !paused && !muted;
+  const targetAmbient = active ? 0.10 : 0;
+  ambientGain.gain.setTargetAtTime(targetAmbient, audioCtx.currentTime, 0.35);
+
+  if (proximityGain) {
+    const danger = active ? Math.max(0, 1 - monsterDist / 300) : 0;
+    proximityGain.gain.setTargetAtTime(danger * 0.045, audioCtx.currentTime, 0.12);
+    proximityOscillator.frequency.setTargetAtTime(48 + danger * 38, audioCtx.currentTime, 0.15);
+  }
+
+  if (!active) {
+    footstepClock = 0;
+    wasRaging = false;
+    return;
+  }
+
+  if (moving) {
+    footstepClock -= dt;
+    if (footstepClock <= 0) {
+      beep(105 + Math.random() * 25, 0.045, "triangle", 0.045);
+      footstepClock = 0.28;
+    }
+  } else {
+    footstepClock = 0;
+  }
+
+  const raging = monster && monster.mode === "RAGE";
+  if (raging && !wasRaging) soundRage();
+  wasRaging = raging;
+}
+
+function soundRage() {
+  beep(170, 0.32, "sawtooth", 0.16);
+  setTimeout(function () { beep(82, 0.48, "sawtooth", 0.18); }, 100);
+}
+
+function soundFloor() {
+  beep(330, 0.16, "sine", 0.12);
+  setTimeout(function () { beep(220, 0.28, "triangle", 0.12); }, 150);
+}
+
 function beep(freq, duration, type, volume) {
   if (muted) return;
   try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
+    initAudio();
+    if (!audioCtx || !masterGain) return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = type;
@@ -205,7 +298,7 @@ function beep(freq, duration, type, volume) {
     gain.gain.setValueAtTime(volume, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(masterGain);
     osc.start();
     osc.stop(audioCtx.currentTime + duration);
   } catch (e) {
@@ -372,6 +465,7 @@ function setMessage(text) {
 
 function startGame() {
   if (state === "playing") return;
+  resumeAudio();
   paused = false;
   level = 1;
   elapsed = 0;
@@ -428,7 +522,8 @@ function update(dt) {
   if (pressed["s"] || pressed["arrowdown"]) dy += 1;
   if (pressed["a"] || pressed["arrowleft"]) dx -= 1;
   if (pressed["d"] || pressed["arrowright"]) dx += 1;
-  if (dx !== 0 || dy !== 0) {
+  const moving = dx !== 0 || dy !== 0;
+  if (moving) {
     const length = Math.hypot(dx, dy); // so diagonals aren't faster
     move(player, dx / length * player.speed * dt, dy / length * player.speed * dt);
   }
@@ -476,7 +571,7 @@ function update(dt) {
     threatEl.className = "threat-stalking";
     keyEl.textContent = "not found";
     setMessage("Floor " + level + ": it is learning your movements. Find the key.");
-    soundKey();
+    soundFloor();
     return;
   }
 
@@ -485,6 +580,7 @@ function update(dt) {
   threatEl.textContent = monster.mode;
   threatEl.className = "threat-" + monster.mode.toLowerCase();
   const monsterDist = distance(player, monster);
+  updateHorrorAudio(dt, monsterDist, moving);
   if (monsterDist < player.r + monster.r - 4) {
     endGame(false);
     return;
@@ -689,6 +785,9 @@ function togglePause() {
 }
 function toggleMute() {
   muted = !muted;
+  if (audioCtx && masterGain) {
+    masterGain.gain.setTargetAtTime(muted ? 0 : 1, audioCtx.currentTime, 0.04);
+  }
   muteBtn.textContent = "Sound: " + (muted ? "off" : "on");
   muteBtn.blur();
 }
