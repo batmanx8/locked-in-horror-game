@@ -195,3 +195,14 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 #170b12; }
 #clueList li{padding:7px 9px;border-left:2px solid #8e3948;background:rgba(0,0,0,.2);color:#d9c5bb;font-size:10px;line-height:1.5}
 #clueList li span{display:block;color:#8d7880;font-size:9px;letter-spacing:.08em}
 @media(max-width:520px){#inventory{padding:11px}#clueList{grid-template-columns:1fr}}
+
+
+/* MONSTER AI EVOLUTION */
+#hud{grid-template-columns:repeat(5,minmax(0,1fr)) auto}
+#hud #threatStatus{font-size:11px;letter-spacing:.08em}
+.threat-stalking{color:#c7a36a!important}
+.threat-hunting{color:#e6a04e!important;text-shadow:0 0 8px rgba(230,160,78,.35)}
+.threat-rage{color:#ff4b58!important;text-shadow:0 0 10px rgba(255,45,65,.75);animation:threatPulse .55s steps(2,start) infinite}
+@keyframes threatPulse{50%{opacity:.48}}
+@media(max-width:650px){#hud{grid-template-columns:repeat(2,minmax(0,1fr))}#hud button{grid-column:span 2}}
+@media(prefers-reduced-motion:reduce){.threat-rage{animation:none}}
