@@ -111,7 +111,7 @@ function buildLevel() {
     : [COLS - 2, ROWS - 2];
 
   player = { x: 1.5 * TILE, y: 1.5 * TILE, r: 11, speed: 150 };
-  monster = { x: (monsterCell[0] + 0.5) * TILE, y: (monsterCell[1] + 0.5) * TILE, r: 13, speed: 70, mode: "STALKING", lungeClock: 0 };
+  monster = { x: (monsterCell[0] + 0.5) * TILE, y: (monsterCell[1] + 0.5) * TILE, r: 13, speed: 70, mode: "STALKING", lungeClock: 0, lungeTime: 0 };
   keyItem = { x: (keyCell[0] + 0.5) * TILE, y: (keyCell[1] + 0.5) * TILE, r: 8, taken: false };
 
   // Place two reachable diary pages away from the start, key and exit.
@@ -337,10 +337,12 @@ function updateMonster(dt) {
 
   // On later floors, the monster occasionally surges forward when it gets close.
   monster.lungeClock -= dt;
+  monster.lungeTime = Math.max(0, monster.lungeTime - dt);
   if (playerDistance < 185 && monster.lungeClock <= 0) {
     monster.lungeClock = Math.max(1.1, 2.8 - level * 0.28);
-    monster.speed *= 1.22;
+    monster.lungeTime = 0.45;
   }
+  if (monster.lungeTime > 0) monster.speed *= 1.22;
 
   const monsterCol = Math.floor(monster.x / TILE);
   const monsterRow = Math.floor(monster.y / TILE);
