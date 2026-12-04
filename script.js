@@ -111,7 +111,7 @@ function buildLevel() {
     : [COLS - 2, ROWS - 2];
 
   player = { x: 1.5 * TILE, y: 1.5 * TILE, r: 11, speed: 150 };
-  monster = { x: (monsterCell[0] + 0.5) * TILE, y: (monsterCell[1] + 0.5) * TILE, r: 13, speed: 70 };
+  monster = { x: (monsterCell[0] + 0.5) * TILE, y: (monsterCell[1] + 0.5) * TILE, r: 13, speed: 70, mode: "STALKING", lungeClock: 0, lungeTime: 0 };
   keyItem = { x: (keyCell[0] + 0.5) * TILE, y: (keyCell[1] + 0.5) * TILE, r: 8, taken: false };
 
   // Place two reachable diary pages away from the start, key and exit.
@@ -176,6 +176,7 @@ const overlayText = document.getElementById("overlayText");
 const startBtn = document.getElementById("startBtn");
 const muteBtn = document.getElementById("muteBtn");
 const levelEl = document.getElementById("level");
+const threatEl = document.getElementById("threatStatus");
 
 // ---------- 2. GAME STATE ----------
 let state = "menu"; // "menu", "playing", "won" or "lost"
@@ -317,10 +318,31 @@ function nextStepToward(fromCol, fromRow, toCol, toRow) {
 }
 
 function updateMonster(dt) {
-  if (levelTime < Math.max(2, 5 - level)) return; // a short head start
+  const playerDistance = distance(player, monster);
+  const graceTime = Math.max(1.5, 5 - level * 0.65);
 
-  // The monster gets faster the longer you survive (but never faster than you)
-  monster.speed = Math.min(55 + level * 8 + levelTime * (0.8 + level * 0.15), 88 + level * 7);
+  // Three behaviour states: a brief stalk, a calculated hunt, then a rage rush.
+  if (levelTime < graceTime) {
+    monster.mode = "STALKING";
+    monster.speed = 0;
+    return;
+  }
+
+  const baseSpeed = Math.min(
+    58 + level * 9 + levelTime * (0.65 + level * 0.12),
+    91 + level * 9
+  );
+  monster.mode = playerDistance < 135 ? "RAGE" : "HUNTING";
+  monster.speed = monster.mode === "RAGE" ? baseSpeed * 1.28 : baseSpeed;
+
+  // On later floors, the monster occasionally surges forward when it gets close.
+  monster.lungeClock -= dt;
+  monster.lungeTime = Math.max(0, monster.lungeTime - dt);
+  if (playerDistance < 185 && monster.lungeClock <= 0) {
+    monster.lungeClock = Math.max(1.1, 2.8 - level * 0.28);
+    monster.lungeTime = 0.45;
+  }
+  if (monster.lungeTime > 0) monster.speed *= 1.22;
 
   const monsterCol = Math.floor(monster.x / TILE);
   const monsterRow = Math.floor(monster.y / TILE);
@@ -356,6 +378,8 @@ function startGame() {
   cluesFound = [];
   renderInventory();
   levelEl.textContent = "1";
+  threatEl.textContent = "STALKING";
+  threatEl.className = "threat-stalking";
   buildLevel();
   keyEl.textContent = "not found";
   timeEl.textContent = "0.0";
@@ -448,14 +472,18 @@ function update(dt) {
     level++;
     levelEl.textContent = level;
     buildLevel();
+    threatEl.textContent = "STALKING";
+    threatEl.className = "threat-stalking";
     keyEl.textContent = "not found";
-    setMessage("Level " + level + ". The monster is faster now. Find the key.");
+    setMessage("Floor " + level + ": it is learning your movements. Find the key.");
     soundKey();
     return;
   }
 
   // Monster
   updateMonster(dt);
+  threatEl.textContent = monster.mode;
+  threatEl.className = "threat-" + monster.mode.toLowerCase();
   const monsterDist = distance(player, monster);
   if (monsterDist < player.r + monster.r - 4) {
     endGame(false);
