@@ -623,7 +623,7 @@ function update(dt) {
       fragment.taken = true;
       foundDigits[fragment.order - 1] = fragment.digit;
       updateFragmentStatus();
-      setMessage("Cipher fragment " + fragment.order + " recovered. Remember its digit.");
+      setMessage("Fragment " + fragment.order + " recovered: " + fragment.digit + ". Remember it!");
       beep(820, 0.14, "triangle", 0.16);
       break;
     }
@@ -668,14 +668,14 @@ function update(dt) {
 }
 
 function updateFragmentStatus() {
-  if (fragmentStatusEl) fragmentStatusEl.textContent = foundDigits.map(function (digit) { return digit === null ? "_" : String(digit); }).join("  ");
+  if (fragmentStatusEl) fragmentStatusEl.textContent = foundDigits.filter(function (digit) { return digit !== null; }).length + " / 3 found";
 }
 
 function openPuzzlePanel() {
   paused = true;
   puzzlePanel.classList.remove("hidden");
   puzzleFeedback.textContent = "Enter the digits in fragment order: 1, 2, 3.";
-  fragmentCluesEl.textContent = "Recovered sequence: " + foundDigits.map(function (digit, index) { return "Fragment " + (index + 1) + " = " + digit; }).join("   ·   ");
+  fragmentCluesEl.textContent = "All three fragments recovered. Enter the digits in the order you discovered them. The house will not repeat the numbers.";
   codeInput.value = "";
   codeInput.focus();
 }
