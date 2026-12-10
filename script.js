@@ -675,7 +675,7 @@ function openPuzzlePanel() {
   paused = true;
   puzzlePanel.classList.remove("hidden");
   puzzleFeedback.textContent = "Enter the digits in fragment order: 1, 2, 3.";
-  fragmentCluesEl.textContent = "All three fragments recovered. Enter the digits in the order you discovered them. The house will not repeat the numbers.";
+  fragmentCluesEl.textContent = "All three fragments recovered. Enter the digits by fragment label: 1, then 2, then 3. The house will not repeat the numbers.";
   codeInput.value = "";
   codeInput.focus();
 }
