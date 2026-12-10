@@ -124,8 +124,12 @@ function buildLevel() {
       clueCandidates.push([c, r]);
     }
   }
-  clueItems = shuffle(clueCandidates).slice(0, 2).map(function (cell, index) {
-    const story = CLUE_STORIES[(level - 1) * 2 + index];
+  const levelStories = CLUE_STORIES.slice((level - 1) * 2, level * 2)
+    .filter(function (story) {
+      return !cluesFound.some(function (found) { return found.title === story.title; });
+    });
+  clueItems = shuffle(clueCandidates).slice(0, levelStories.length).map(function (cell, index) {
+    const story = levelStories[index];
     return { x: (cell[0] + 0.5) * TILE, y: (cell[1] + 0.5) * TILE,
       floor: level, title: story.title, text: story.text, taken: false };
   });
