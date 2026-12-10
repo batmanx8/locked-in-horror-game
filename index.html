@@ -16,6 +16,7 @@
       <span>Level: <b id="level">1</b>/5</span>
       <span>Time: <b id="time">0.0</b>s</span>
       <span>Key: <b id="keyStatus">not found</b></span>
+      <span>Code fragments: <b id="fragmentStatus">_  _  _</b></span>
       <span>Best escape: <b id="best">none yet</b></span>
       <span>Threat: <b id="threatStatus" class="threat-stalking">STALKING</b></span>
       <button id="muteBtn">Sound: on</button>
@@ -36,6 +37,21 @@
           <button id="startBtn"><span class="button-pulse"></span> ENTER THE HOUSE</button>
           <div class="controls intro-only"><span>MOVE <b>W A S D / ARROWS</b></span><span>PAUSE <b>P</b></span><span>SOUND <b>M</b></span></div>
           <p class="screen-warning intro-only">HEADPHONES RECOMMENDED · PLAY IN THE DARK</p>
+        </div>
+      </div>
+      <div id="puzzlePanel" class="puzzle-panel hidden" role="dialog" aria-modal="true" aria-labelledby="puzzleTitle">
+        <div class="puzzle-card">
+          <p class="puzzle-kicker">THE FINAL LOCK</p>
+          <h2 id="puzzleTitle">THREE DIGITS. ONE WAY OUT.</h2>
+          <p>Recover the numbered fragments, then enter their digits in order.</p>
+          <p id="fragmentClues" class="fragment-clues"></p>
+          <label for="codeInput">EXIT CODE</label>
+          <input id="codeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="_ _ _">
+          <p id="puzzleFeedback" aria-live="polite">The lock is waiting.</p>
+          <div class="puzzle-actions">
+            <button id="submitCodeBtn" type="button">UNLOCK EXIT</button>
+            <button id="closePuzzleBtn" type="button">STEP BACK</button>
+          </div>
         </div>
       </div>
     </div>
