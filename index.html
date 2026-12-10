@@ -19,6 +19,7 @@
       <span>Code fragments: <b id="fragmentStatus">_  _  _</b></span>
       <span>Best escape: <b id="best">none yet</b></span>
       <span>Threat: <b id="threatStatus" class="threat-stalking">STALKING</b></span>
+      <span>Distractions: <b id="distractionStatus">2</b></span>
       <button id="muteBtn">Sound: on</button>
     </div>
 
@@ -61,6 +62,11 @@
       <div><button data-key="a">&#9664;</button><button data-key="s">&#9660;</button><button data-key="d">&#9654;</button></div>
     </div>
 
+    <div id="survivalTouch" aria-label="Survival actions">
+      <button id="touchHide" type="button">HIDE / LEAVE</button>
+      <button id="touchDistract" type="button">DISTRACT</button>
+    </div>
+
     <section id="inventory" aria-live="polite">
       <div class="inventory-heading">
         <span>FOUND EVIDENCE</span>
@@ -71,7 +77,7 @@
     </section>
 
     <p id="message">&nbsp;</p>
-    <p class="help">Move with W A S D or the arrow keys. Touch buttons appear on phones.</p>
+    <p class="help">Move: WASD / arrows · Hide: F / mobile button · Distraction: G / mobile button · Pause: P</p>
   </main>
 
   <script src="script.js"></script>
