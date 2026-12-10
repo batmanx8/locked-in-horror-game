@@ -890,14 +890,6 @@ function draw() {
   pixelBlock(monster.x - 8, monster.y - 5 + monsterBob, 4, 3, "#ff4b52");
   pixelBlock(monster.x + 4, monster.y - 5 + monsterBob, 4, 3, "#ff4b52");
 
-  // Lockers are marked with a dim green outline; press F nearby to hide.
-  hideSpots.forEach(function (spot) {
-    pixelBlock(spot.x - 12, spot.y - 15, 24, 30, "#26332c");
-    pixelBlock(spot.x - 9, spot.y - 12, 18, 24, "#405747");
-    pixelBlock(spot.x - 5, spot.y - 8, 10, 16, "#18231d");
-    pixelBlock(spot.x + 5, spot.y - 1, 2, 4, "#c3a66b");
-  });
-
   const px = Math.round(player.x - 12);
   const py = Math.round(player.y - 18);
   if (!hiddenState) {
@@ -918,6 +910,21 @@ function draw() {
   dark.addColorStop(1, "rgba(0,0,0,.96)");
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Hiding lockers are drawn after the darkness overlay so players can spot them.
+  hideSpots.forEach(function (spot) {
+    pixelBlock(spot.x - 15, spot.y - 19, 30, 38, "#d0a65d");
+    pixelBlock(spot.x - 12, spot.y - 16, 24, 32, "#344c3b");
+    pixelBlock(spot.x - 8, spot.y - 12, 16, 24, "#17251d");
+    pixelBlock(spot.x + 5, spot.y - 2, 3, 5, "#f4d58a");
+    ctx.strokeStyle = "#f1c66b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(spot.x - 14, spot.y - 18, 28, 36);
+    ctx.fillStyle = "#f5d58b";
+    ctx.font = "bold 8px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("HIDE", spot.x, spot.y - 23);
+  });
 
   // A small warm flashlight core.
   const glow = ctx.createRadialGradient(player.x, player.y, 3, player.x, player.y, 70);
