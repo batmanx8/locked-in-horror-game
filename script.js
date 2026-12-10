@@ -52,7 +52,8 @@ function generateMaze() {
   }
 
   // Knock down a few extra walls so there are loops to run around
-  for (let i = 0; i < 32; i++) {
+  const shortcutCount = Math.max(4, 24 - level * 4);
+  for (let i = 0; i < shortcutCount; i++) {
     const r = 1 + Math.floor(Math.random() * (ROWS - 2));
     const c = 1 + Math.floor(Math.random() * (COLS - 2));
     if (grid[r][c] === "#" && (r + c) % 2 === 1) grid[r][c] = ".";
@@ -132,6 +133,26 @@ function buildLevel() {
   hasKey = false;
   levelTime = 0;
   heartbeatClock = 0;
+
+  // A fresh randomized three-digit code is assembled from ordered fragments.
+  puzzleCode = Array.from({ length: 3 }, function () { return String(1 + Math.floor(Math.random() * 9)); }).join("");
+  foundDigits = [null, null, null];
+  puzzleAttempts = 0;
+  const occupied = clueItems.map(function (item) { return [Math.floor(item.x / TILE), Math.floor(item.y / TILE)]; });
+  const fragmentCells = [];
+  for (let r = 1; r < ROWS - 1; r++) {
+    for (let c = 1; c < COLS - 1; c++) {
+      if (MAP[r][c] !== "." || fromStart[r][c] < 5) continue;
+      if (Math.hypot(c - keyCell[0], r - keyCell[1]) < 2) continue;
+      if (occupied.some(function (cell) { return cell[0] === c && cell[1] === r; })) continue;
+      fragmentCells.push([c, r]);
+    }
+  }
+  shuffle(fragmentCells);
+  puzzleFragments = fragmentCells.slice(0, 3).map(function (cell, index) {
+    return { x: (cell[0] + 0.5) * TILE, y: (cell[1] + 0.5) * TILE, order: index + 1, digit: Number(puzzleCode[index]), taken: false };
+  });
+  updateFragmentStatus();
 }
 
 // Page elements we update
@@ -177,11 +198,20 @@ const startBtn = document.getElementById("startBtn");
 const muteBtn = document.getElementById("muteBtn");
 const levelEl = document.getElementById("level");
 const threatEl = document.getElementById("threatStatus");
+const fragmentStatusEl = document.getElementById("fragmentStatus");
+const puzzlePanel = document.getElementById("puzzlePanel");
+const codeInput = document.getElementById("codeInput");
+const puzzleFeedback = document.getElementById("puzzleFeedback");
+const fragmentCluesEl = document.getElementById("fragmentClues");
 
 // ---------- 2. GAME STATE ----------
 let state = "menu"; // "menu", "playing", "won" or "lost"
 let player, monster, keyItem;
 let hasKey = false;
+let puzzleFragments = [];
+let puzzleCode = "";
+let foundDigits = [null, null, null];
+let puzzleAttempts = 0;
 let elapsed = 0; // survival time in seconds
 let heartbeatClock = 0;
 let lastTime = 0;
@@ -464,6 +494,7 @@ function setMessage(text) {
 }
 
 function startGame() {
+  if (state === "lost") { retryLevel(); return; }
   if (state === "playing") return;
   resumeAudio();
   paused = false;
@@ -484,28 +515,59 @@ function startGame() {
   state = "playing";
 }
 
+function retryLevel() {
+  resumeAudio();
+  paused = false;
+  puzzlePanel.classList.add("hidden");
+  buildLevel();
+  state = "playing";
+  keyEl.textContent = "not found";
+  threatEl.textContent = "STALKING";
+  threatEl.className = "threat-stalking";
+  setMessage("Floor " + level + " restarted. Your recovered story pages remain.");
+  overlay.classList.add("hidden");
+  overlay.classList.remove("result-screen");
+  startBtn.textContent = "ENTER THE HOUSE";
+}
+
 function endGame(won) {
   state = won ? "won" : "lost";
+  paused = false;
+  puzzlePanel.classList.add("hidden");
   overlay.classList.add("result-screen");
   overlay.classList.remove("hidden");
   const seconds = elapsed.toFixed(1);
 
   if (won) {
     soundWin();
-    overlayTitle.textContent = "You escaped";
-    overlayText.textContent = "You beat all " + MAX_LEVEL + " levels in " + seconds + " seconds.";
+    const recovered = cluesFound.length;
+    let endingTitle = "THE HOUSE WINS";
+    let endingText = "You escaped, but the truth stayed buried. The mansion is still waiting.";
+    if (recovered === 10) {
+      endingTitle = "TRUE ENDING";
+      endingText = "Every page recovered. You expose the experiment, discover what the monster was, and break the house's hold.";
+    } else if (recovered >= 8) {
+      endingTitle = "SECRET ENDING";
+      endingText = "The missing pages reveal the caretaker's secret. You escape knowing what happened here.";
+    } else if (recovered >= 4) {
+      endingTitle = "ESCAPE ENDING";
+      endingText = "You make it outside with enough evidence to understand part of the nightmare.";
+    }
+    overlayTitle.textContent = endingTitle;
+    overlayText.textContent = endingText + " Floors cleared: " + MAX_LEVEL + ". Time: " + seconds + "s. Evidence: " + recovered + "/10.";
     const best = loadBest();
     if (best === null || elapsed < best) {
       saveBest(elapsed);
       overlayText.textContent += " New best time!";
     }
     showBest();
+    startBtn.textContent = "Play again";
   } else {
     soundLose();
-    overlayTitle.textContent = "It got you";
-    overlayText.textContent = "You reached level " + level + " and survived " + seconds + " seconds.";
+    overlayTitle.textContent = "IT FOUND YOU";
+    overlayText.textContent = "You were caught on floor " + level + ". Your collected story pages remain. Retry this floor and search for a safer route.";
+    startBtn.textContent = "Retry this floor";
   }
-  startBtn.textContent = "Play again";
 }
 
 // ---------- 8. UPDATE (runs every frame) ----------
@@ -550,29 +612,35 @@ function update(dt) {
     }
   }
 
+  // Collect numbered cipher fragments. Their labels establish the correct order.
+  for (let i = 0; i < puzzleFragments.length; i++) {
+    const fragment = puzzleFragments[i];
+    if (!fragment.taken && distance(player, fragment) < player.r + 13) {
+      fragment.taken = true;
+      foundDigits[fragment.order - 1] = fragment.digit;
+      updateFragmentStatus();
+      setMessage("Cipher fragment " + fragment.order + " recovered. Remember its digit.");
+      beep(820, 0.14, "triangle", 0.16);
+      break;
+    }
+  }
+
   // Locked door hint
   const doorSpot = { x: (COLS - 0.5) * TILE, y: (ROWS - 1.5) * TILE };
   if (!hasKey && distance(player, doorSpot) < 50) {
     setMessage("The exit is locked. Find the key first.");
   }
 
-  // Reached the open door?
+  // The exit requires the physical key and all three ordered cipher fragments.
   const col = Math.floor(player.x / TILE);
   const row = Math.floor(player.y / TILE);
   if (MAP[row][col] === "E" && hasKey) {
-    if (level >= MAX_LEVEL) {
-      endGame(true);
+    if (foundDigits.some(function (digit) { return digit === null; })) {
+      setMessage("The keypad is dark. Search for all three numbered fragments.");
+    } else {
+      openPuzzlePanel();
       return;
     }
-    level++;
-    levelEl.textContent = level;
-    buildLevel();
-    threatEl.textContent = "STALKING";
-    threatEl.className = "threat-stalking";
-    keyEl.textContent = "not found";
-    setMessage("Floor " + level + ": it is learning your movements. Find the key.");
-    soundFloor();
-    return;
   }
 
   // Monster
@@ -593,6 +661,48 @@ function update(dt) {
     setTimeout(function () { beep(50, 0.15, "sine", 0.4); }, 160);
     heartbeatClock = 0.35 + (monsterDist / 260) * 0.9;
   }
+}
+
+function updateFragmentStatus() {
+  if (fragmentStatusEl) fragmentStatusEl.textContent = foundDigits.map(function (digit) { return digit === null ? "_" : String(digit); }).join("  ");
+}
+
+function openPuzzlePanel() {
+  paused = true;
+  puzzlePanel.classList.remove("hidden");
+  puzzleFeedback.textContent = "Enter the digits in fragment order: 1, 2, 3.";
+  fragmentCluesEl.textContent = "Recovered sequence: " + foundDigits.map(function (digit, index) { return "Fragment " + (index + 1) + " = " + digit; }).join("   ·   ");
+  codeInput.value = "";
+  codeInput.focus();
+}
+
+function closePuzzlePanel() {
+  puzzlePanel.classList.add("hidden");
+  paused = false;
+  player.x = (COLS - 1.5) * TILE;
+  setMessage("The exit waits. Check your fragments and try again.");
+}
+
+function submitExitCode() {
+  const attempt = codeInput.value.trim();
+  if (!/^\\d{3}$/.test(attempt)) { puzzleFeedback.textContent = "Enter exactly three digits."; return; }
+  if (attempt !== puzzleCode) {
+    puzzleAttempts++;
+    puzzleFeedback.textContent = puzzleAttempts >= 3 ? "Still incorrect. Recheck the fragment order. The house is listening." : "Incorrect sequence. Look at the fragments again.";
+    codeInput.select();
+    return;
+  }
+  puzzlePanel.classList.add("hidden");
+  paused = false;
+  if (level >= MAX_LEVEL) { endGame(true); return; }
+  level++;
+  levelEl.textContent = String(level);
+  buildLevel();
+  threatEl.textContent = "STALKING";
+  threatEl.className = "threat-stalking";
+  keyEl.textContent = "not found";
+  setMessage("Floor " + level + ": fewer shortcuts. The house is learning.");
+  soundFloor();
 }
 
 // ---------- 9. DRAW (runs every frame) ----------
@@ -674,6 +784,16 @@ function drawClue(clue) {
   pixelBlock(x - 4, y + 4, 5, 1, "#796b62");
   pixelBlock(x + 2, y + 5, 4, 4, "#a93645");
 }
+function drawFragment(fragment) {
+  const x = Math.round(fragment.x), y = Math.round(fragment.y);
+  pixelBlock(x - 8, y - 9, 16, 18, "#29202e");
+  pixelBlock(x - 6, y - 7, 12, 14, "#d6b96f");
+  pixelBlock(x - 4, y - 5, 8, 10, "#30202a");
+  ctx.fillStyle = "#f5df9a";
+  ctx.font = "bold 10px 'Courier New', monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(String(fragment.order), x, y + 4);
+}
 function drawDoor() {
   const x = (COLS - 1) * TILE, y = (ROWS - 2) * TILE;
   pixelBlock(x + 5, y + 3, 30, 36, hasKey ? "#547d46" : "#6d3036");
@@ -713,6 +833,9 @@ function draw() {
   if (!keyItem.taken) drawKey();
   clueItems.forEach(function (clue) {
     if (!clue.taken) drawClue(clue);
+  });
+  puzzleFragments.forEach(function (fragment) {
+    if (!fragment.taken) drawFragment(fragment);
   });
 
   const mx = Math.round(monster.x - 15);
@@ -830,6 +953,10 @@ window.addEventListener("blur", function () {
 });
 
 startBtn.addEventListener("click", startGame);
+
+document.getElementById("submitCodeBtn").addEventListener("click", submitExitCode);
+document.getElementById("closePuzzleBtn").addEventListener("click", closePuzzlePanel);
+codeInput.addEventListener("keydown", function (event) { if (event.key === "Enter") submitExitCode(); });
 
 // ---------- 12. START ----------
 showBest();
