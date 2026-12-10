@@ -1022,6 +1022,18 @@ document.addEventListener("visibilitychange", function () {
 });
 
 // On-screen buttons for phones
+// Dedicated mobile buttons for hiding and distractions (F and G equivalents).
+const touchHideBtn = document.getElementById("touchHide");
+const touchDistractBtn = document.getElementById("touchDistract");
+[touchHideBtn, touchDistractBtn].forEach(function (button) {
+  button.addEventListener("pointerdown", function (event) {
+    event.preventDefault();
+    if (state !== "playing" || paused) return;
+    if (button === touchHideBtn) toggleHiding();
+    else throwDistraction();
+  });
+});
+
 document.querySelectorAll("#touch button").forEach(function (b) {
   const k = b.dataset.key;
   b.addEventListener("pointerdown", function (e) {
