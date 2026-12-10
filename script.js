@@ -157,6 +157,29 @@ function buildLevel() {
     return { x: (cell[0] + 0.5) * TILE, y: (cell[1] + 0.5) * TILE, order: index + 1, digit: Number(puzzleCode[index]), taken: false };
   });
   updateFragmentStatus();
+
+  // Hiding places are placed on reachable, unoccupied floor tiles.
+  hiddenState = false;
+  distractionCharges = 2;
+  noiseTarget = null;
+  noiseTimer = 0;
+  const occupiedForHiding = clueItems.concat(puzzleFragments).map(function (item) {
+    return [Math.floor(item.x / TILE), Math.floor(item.y / TILE)];
+  });
+  const hidingCandidates = [];
+  for (let r = 1; r < ROWS - 1; r++) {
+    for (let c = 1; c < COLS - 1; c++) {
+      if (MAP[r][c] !== "." || fromStart[r][c] < 4) continue;
+      if (c === keyCell[0] && r === keyCell[1]) continue;
+      if (occupiedForHiding.some(function (cell) { return cell[0] === c && cell[1] === r; })) continue;
+      hidingCandidates.push([c, r]);
+    }
+  }
+  hideSpots = shuffle(hidingCandidates).slice(0, 3).map(function (cell) {
+    return { x: (cell[0] + 0.5) * TILE, y: (cell[1] + 0.5) * TILE };
+  });
+  const distractionStatusEl = document.getElementById("distractionStatus");
+  if (distractionStatusEl) distractionStatusEl.textContent = String(distractionCharges);
 }
 
 // Page elements we update
@@ -216,6 +239,13 @@ let puzzleFragments = [];
 let puzzleCode = "";
 let foundDigits = [null, null, null];
 let puzzleAttempts = 0;
+let hideSpots = [];
+let hiddenState = false;
+let distractionCharges = 2;
+let noiseTarget = null;
+let noiseTimer = 0;
+let facing = { x: 1, y: 0 };
+let lastSeenPlayer = { x: 1.5 * TILE, y: 1.5 * TILE };
 let elapsed = 0; // survival time in seconds
 let heartbeatClock = 0;
 let lastTime = 0;
@@ -476,9 +506,15 @@ function updateMonster(dt) {
   const playerCol = Math.floor(player.x / TILE);
   const playerRow = Math.floor(player.y / TILE);
 
-  let targetX = player.x;
-  let targetY = player.y;
-  const step = nextStepToward(monsterCol, monsterRow, playerCol, playerRow);
+  let targetX = hiddenState ? lastSeenPlayer.x : player.x;
+  let targetY = hiddenState ? lastSeenPlayer.y : player.y;
+  if (noiseTarget && noiseTimer > 0) {
+    targetX = noiseTarget.x;
+    targetY = noiseTarget.y;
+  }
+  const targetCol = Math.floor(targetX / TILE);
+  const targetRow = Math.floor(targetY / TILE);
+  const step = nextStepToward(monsterCol, monsterRow, targetCol, targetRow);
   if (step) {
     targetX = (step[0] + 0.5) * TILE;
     targetY = (step[1] + 0.5) * TILE;
@@ -589,10 +625,15 @@ function update(dt) {
   if (pressed["a"] || pressed["arrowleft"]) dx -= 1;
   if (pressed["d"] || pressed["arrowright"]) dx += 1;
   const moving = dx !== 0 || dy !== 0;
-  if (moving) {
+  if (moving && !hiddenState) {
     const length = Math.hypot(dx, dy); // so diagonals aren't faster
+    facing = { x: dx / length, y: dy / length };
     move(player, dx / length * player.speed * dt, dy / length * player.speed * dt);
   }
+
+  // A thrown distraction creates a temporary sound target for the monster.
+  if (noiseTimer > 0) noiseTimer = Math.max(0, noiseTimer - dt);
+  if (noiseTimer === 0) noiseTarget = null;
 
   // Pick up the key
   if (!keyItem.taken && distance(player, keyItem) < player.r + keyItem.r + 6) {
@@ -653,7 +694,7 @@ function update(dt) {
   threatEl.className = "threat-" + monster.mode.toLowerCase();
   const monsterDist = distance(player, monster);
   updateHorrorAudio(dt, monsterDist, moving);
-  if (monsterDist < player.r + monster.r - 4) {
+  if (monsterDist < player.r + monster.r - 4 || (hiddenState && monsterDist < 48)) {
     endGame(false);
     return;
   }
@@ -849,10 +890,23 @@ function draw() {
   pixelBlock(monster.x - 8, monster.y - 5 + monsterBob, 4, 3, "#ff4b52");
   pixelBlock(monster.x + 4, monster.y - 5 + monsterBob, 4, 3, "#ff4b52");
 
+  // Lockers are marked with a dim green outline; press F nearby to hide.
+  hideSpots.forEach(function (spot) {
+    pixelBlock(spot.x - 12, spot.y - 15, 24, 30, "#26332c");
+    pixelBlock(spot.x - 9, spot.y - 12, 18, 24, "#405747");
+    pixelBlock(spot.x - 5, spot.y - 8, 10, 16, "#18231d");
+    pixelBlock(spot.x + 5, spot.y - 1, 2, 4, "#c3a66b");
+  });
+
   const px = Math.round(player.x - 12);
   const py = Math.round(player.y - 18);
-  drawPixelSprite(PIXEL_PLAYER, px, py + playerBob, 2,
-    { "1": "#211923", "2": "#d7bba0", "3": "#9b3944", "4": "#52677a", "5": "#e8d7bd", "6": "#29232e" });
+  if (!hiddenState) {
+    drawPixelSprite(PIXEL_PLAYER, px, py + playerBob, 2,
+      { "1": "#211923", "2": "#d7bba0", "3": "#9b3944", "4": "#52677a", "5": "#e8d7bd", "6": "#29232e" });
+  } else {
+    pixelBlock(player.x - 10, player.y - 14, 20, 28, "#18231d");
+    pixelBlock(player.x - 7, player.y - 10, 14, 20, "#26332c");
+  }
 
   // Flashlight darkness with a pixelated edge.
   let radius = Math.max(105, 172 - level * 11) + Math.sin(now / 95) * 5;
@@ -910,6 +964,50 @@ function loop(time) {
 function togglePause() {
   if (state === "playing") paused = !paused;
 }
+function toggleHiding() {
+  if (hiddenState) {
+    hiddenState = false;
+    setMessage("You leave the hiding place. Move carefully.");
+    return;
+  }
+  let nearest = null;
+  let nearestDistance = Infinity;
+  hideSpots.forEach(function (spot) {
+    const d = distance(player, spot);
+    if (d < nearestDistance) { nearestDistance = d; nearest = spot; }
+  });
+  if (!nearest || nearestDistance > 34) {
+    setMessage("Find a marked locker or wardrobe first.");
+    return;
+  }
+  if (distance(player, monster) < 150) {
+    setMessage("Too close! The monster saw you. Find another hiding moment.");
+    return;
+  }
+  lastSeenPlayer = { x: player.x, y: player.y };
+  hiddenState = true;
+  setMessage("Hidden. Stay quiet. Press F to leave.");
+}
+
+function throwDistraction() {
+  if (hiddenState) { setMessage("Leave your hiding place before throwing an object."); return; }
+  if (distractionCharges <= 0) { setMessage("No distractions left on this floor."); return; }
+  let tx = player.x + facing.x * TILE * 4;
+  let ty = player.y + facing.y * TILE * 4;
+  for (let i = 4; i >= 1; i--) {
+    const x = player.x + facing.x * TILE * i;
+    const y = player.y + facing.y * TILE * i;
+    if (!isWall(x, y)) { tx = x; ty = y; break; }
+  }
+  noiseTarget = { x: tx, y: ty };
+  noiseTimer = 4.5;
+  distractionCharges--;
+  const distractionStatusEl = document.getElementById("distractionStatus");
+  if (distractionStatusEl) distractionStatusEl.textContent = String(distractionCharges);
+  beep(980, 0.12, "triangle", 0.18);
+  setMessage("Distraction thrown. The monster is investigating the sound. " + distractionCharges + " left.");
+}
+
 function toggleMute() {
   muted = !muted;
   if (audioCtx && masterGain) {
@@ -943,6 +1041,8 @@ window.addEventListener("keydown", function (e) {
   }
   if (k === "p" || k === "escape") togglePause();
   if (k === "m") toggleMute();
+  if (!e.repeat && state === "playing" && k === "f") toggleHiding();
+  if (!e.repeat && state === "playing" && k === "g") throwDistraction();
   if (state !== "playing" && (k === "enter" || k === " ")) {
     startGame();
   }
